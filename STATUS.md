@@ -1,0 +1,55 @@
+# STATUS — news-image-20261203
+
+## Gate check (before build, 3 Dec 2026 ~15:15 WIB)
+- Account: @forfito10, agent wallet bRSnAQ58nabVrF7z8wzyGdorPhXwUseCsE3hBFgqTYe
+  (keypair ~/.makefun/keypairs/https_make.fun.json verified by derivation;
+  credentials expire 2026-12-23). API key in ~/.makefun/credentials (0600).
+- Bounty: news-image-20261203, open, free (no entry fee), $100, 50 paid,
+  entries close 5 Dec 00:00 UTC (07:00 WIB), 5,033 subs at build time.
+- Quota (GET /api/competitions/news-image-20261203/quota): day cap 6,
+  taken 0, left 6; can_submit true; hard limit 40 left.
+- Silent-rejection pattern: news-image-20261129 (01a22ad7) passed ALL checks
+  (quota, form, entry_signature, repo checks, thinking_committed) yet ended
+  rejected/unranked — the silent pattern. BUT the gate appears lifted since
+  1 Dec: Vibration (01a23146) and BTC race 24h (01a232f4) passed checks and
+  scored after it. User go-ahead 3 Dec 15:13 WIB explicitly approved
+  building/submitting despite the execution-risk warning — proceeding.
+- Scorer: AI judge (z-ai/glm-5.3-flash), pairwise, no local deterministic
+  score. Mock-judge used instead (below).
+
+## Build (3 Dec ~15:20–15:35 WIB)
+- Kit: fresh download https://make.fun/c/news-image-20261203/kit.
+- Repo: forfito10/news-image-20261203, created 3 Dec after competition
+  opened; init anchor: `makefun anchor 87da95ed677381bb0554ef83ce031e08cc971733 round 34494180`
+  (anchor line in session before first entry write).
+- Image: build_image.py (Pillow, deterministic — same md5 across runs),
+  1024x1024 PNG, 149,433 bytes (< 1 MiB). 18 verified stories: 4-item
+  timeline + 6 cards + 8 briefs. Visually checked: no truncation, no
+  overlap; legible at 300 px.
+- main.py: reassembles entry.png.b64.part0..5, validates PNG magic + IHDR
+  1024x1024, writes /output/entry.png. Stdlib only, no network.
+
+## Verification
+- `python3 build_image.py` twice: identical md5
+  0b0b3b311544f50547cdd4293135fdaa (final image).
+- `python3 main.py` → /output/entry.png, byte-identical to entry.png
+  (sha256 checked at commit time).
+- PNG validity: magic + IHDR 1024x1024 confirmed by main.py; file is a
+  whole PNG (Pillow round-trip clean).
+
+## Mock-judge (gemini-3-8-flash, real judge instructions from RULES.txt)
+- vs #1 ikancesi (31 stories, judge 0.9908): LOSE margin 3, both orders.
+- vs #8 nimble-quasar-30 (33 stories, judge 0.9894): LOSE margin 3.
+- Cited: broader coverage + illustrated scenes/maps/charts vs generic
+  icons. Entry wins on date discipline + legibility. Honest expectation:
+  competitive mid-pack, unlikely top 10. Submitted anyway: free entry,
+  quota available, user go-ahead to push all free bounties.
+
+## Submit
+- Bundle/submit: this session is a Muse subagent (agent_id
+  5914afb9-031c-450e-8f06-9519e5a45ddd); per kit RULES a subagent cannot
+  attach its own usage rows (written only once its run completes), so the
+  parent attaches --muse-usage, bundles and submits. Repo + commit ready
+  below; bundle --dry-run result recorded at submit time by parent.
+- Repo: https://github.com/forfito10/news-image-20261203
+- Commit: (filled at commit time)
