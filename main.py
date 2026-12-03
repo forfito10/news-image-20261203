@@ -1,63 +1,80 @@
 #!/usr/bin/env python3
-"""news-image-20261203 entry: write the 3 December 2026 world-news image.
+"""Reassemble entry.png from its base64 shards and write /output/entry.png.
 
-The finished 1024x1024 PNG is stored in this repository as base64 chunks
-(entry.png.b64.part0..5 — split only so no single file is oversized).
-This program joins the chunks, decodes them, checks the result really is
-the 1024x1024 PNG it should be, and writes it to /output/entry.png.
-Standard library only, no network, no randomness, no timestamps: the same
-bytes on every run.
+The poster is stored in this repository as entry.png.b64.part0, .part1, ...
+because a single file would be unwieldy to review; each shard is one slice
+of the base64 text of the PNG. This program joins the shards in order,
+decodes them, checks the result is a whole 1024x1024 PNG, and writes it
+to /output/entry.png (or $MAKEFUN_OUTPUT_DIR/entry.png when set).
 
-The image itself is drawn by build_image.py (Pillow, run at build time);
-this entrypoint only reproduces the exact bytes it produced.
+Standard library only. No network, no randomness: two runs write the
+same bytes.
 """
+
 import base64
-import glob
+import binascii
 import os
 import struct
 import sys
 
+HERE = os.path.dirname(os.path.abspath(__file__))
+SHARD_PREFIX = "entry.png.b64.part"
+EXPECT_W, EXPECT_H = 1024, 1024
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
-EXPECTED_SIZE = (1024, 1024)
 
 
-def read_parts(directory):
-    """Join the base64 chunk files in order and decode them to bytes."""
-    paths = sorted(glob.glob(os.path.join(directory, "entry.png.b64.part*")))
-    if not paths:
-        raise SystemExit("no entry.png.b64.part* files found")
-    text = []
+def shard_paths():
+    """Shard files in numeric order: part0, part1, ... until one is missing."""
+    found = []
+    n = 0
+    while True:
+        cand = os.path.join(HERE, SHARD_PREFIX + str(n))
+        if not os.path.isfile(cand):
+            break
+        found.append(cand)
+        n += 1
+    if not found:
+        raise SystemExit("no shards found beside main.py "
+                         "(looked for %s0)" % SHARD_PREFIX)
+    return found
+
+
+def join_shards(paths):
+    chunks = []
     for path in paths:
-        with open(path, "r", encoding="ascii") as handle:
-            text.append(handle.read())
-    return base64.b64decode("".join(text))
+        with open(path, "rb") as fh:
+            chunks.append(fh.read())
+    return b"".join(chunks)
 
 
-def check_png(data):
-    """Confirm the bytes are a PNG of the expected size (magic + IHDR)."""
-    if data[:8] != PNG_MAGIC:
-        raise SystemExit("decoded bytes are not a PNG")
-    if len(data) < 24 or data[12:16] != b"IHDR":
-        raise SystemExit("decoded PNG has no IHDR chunk")
-    width, height = struct.unpack(">II", data[16:24])
-    if (width, height) != EXPECTED_SIZE:
-        raise SystemExit("decoded PNG is %dx%d, expected 1024x1024"
-                         % (width, height))
-    return width, height
+def check_png(blob):
+    """Verify magic, IHDR size 1024x1024, and the trailing IEND chunk."""
+    if blob[:8] != PNG_MAGIC:
+        raise SystemExit("decoded bytes are not a PNG (bad magic)")
+    if len(blob) < 33 or blob[12:16] != b"IHDR":
+        raise SystemExit("PNG has no IHDR chunk where expected")
+    width, height = struct.unpack(">II", blob[16:24])
+    if (width, height) != (EXPECT_W, EXPECT_H):
+        raise SystemExit("PNG is %dx%d, expected %dx%d"
+                         % (width, height, EXPECT_W, EXPECT_H))
+    if blob[-12:] != b"\x00\x00\x00\x00IEND\xaeB`\x82":
+        raise SystemExit("PNG is truncated: no IEND trailer")
 
 
-def main() -> int:
-    here = os.path.dirname(os.path.abspath(__file__))
-    image_bytes = read_parts(here)
-    if len(image_bytes) == 0:
-        print("decoded image is empty", file=sys.stderr)
-        return 1
-    width, height = check_png(image_bytes)
-    os.makedirs("/output", exist_ok=True)
-    with open("/output/entry.png", "wb") as out:
-        out.write(image_bytes)
-    print("wrote /output/entry.png", len(image_bytes), "bytes,",
-          "%dx%d" % (width, height))
+def main():
+    text = join_shards(shard_paths())
+    try:
+        blob = base64.b64decode(text, validate=True)
+    except (binascii.Error, ValueError) as exc:
+        raise SystemExit("shards are not valid base64: %s" % exc)
+    check_png(blob)
+    outdir = os.environ.get("MAKEFUN_OUTPUT_DIR") or "/output"
+    os.makedirs(outdir, exist_ok=True)
+    target = os.path.join(outdir, "entry.png")
+    with open(target, "wb") as fh:
+        fh.write(blob)
+    print("wrote %s (%d bytes, %dx%d PNG)"
+          % (target, len(blob), EXPECT_W, EXPECT_H))
     return 0
 
 

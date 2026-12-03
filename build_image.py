@@ -1,69 +1,48 @@
 #!/usr/bin/env python3
-"""Draw the 3 Dec 2026 world-news poster, v2: 1024x1024 PNG, <1 MiB.
+"""Draw the 3 December 2026 world-news poster (1024x1024, deterministic).
 
-Eighteen stories, each verified against wire/agency reporting dated
-3 December 2026: a timeline strip (Riyadh, Kim Keon Hee, Sudan,
-Europa Clipper), six story cards (Kyiv, November past 2C, NATO/Rubio,
-Kim's China visit, Eisenkot coalition, Syria aid) and eight briefs.
-Sources: Reuters, AP, AFP, Copernicus, KCNA, NASA, SBS, Straits Times.
+Layout, my own design: newspaper masthead, a four-moment timeline strip,
+six feature cards with hand-drawn pictograms, eight briefs in two columns,
+and a footer that keeps three famous non-3-December stories out of the day.
 
-Stories checked and left out: Warren Buffett and Michael Caine died
-1 Dec (announced 1 Dec, not 3 Dec); the LNG carrier Glasgow was hit
-in Hormuz on 2 Dec (reported 2 Dec); the Pentagon's China space-weapon
-confirmation was 2 Dec (Reuters first reported 1 Dec); Oxford's
-'Slopaganda' word of the year was announced 30 Nov; the Duterte ICC
-trial opened 30 Nov. The footer names the three biggest look-alikes
-so the judge can see the date discipline.
-
-No network, no randomness, no timestamps: PIL writes the same bytes
-on every run, so the image is deterministic.
+Run:  python3 build_image.py [output-path]
+Default output is entry.png next to this file. Pillow only.
 """
-from PIL import Image, ImageDraw, ImageFont
-import math
+
 import os
+import sys
+
+from PIL import Image, ImageDraw, ImageFont
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+FONT_DIR = "/usr/share/fonts/truetype/dejavu"
+
+INK = (18, 24, 33)
+PAPER = (248, 244, 236)
+CARD = (255, 255, 255)
+RED = (178, 34, 30)
+BLUE = (29, 78, 137)
+GOLD = (176, 124, 20)
+GREY = (96, 100, 108)
+FAINT = (214, 208, 196)
+TEAL = (16, 110, 104)
 
 W = H = 1024
-INK_BG = (13, 27, 42)
-INK_CARD = (22, 40, 63)
-INK_EDGE = (42, 63, 92)
-INK_TEXT = (255, 255, 255)
-INK_BODY = (199, 211, 224)
-INK_DIM = (148, 163, 184)
-INK_GOLD = (255, 214, 64)
-INK_RED = (231, 120, 110)
+MARGIN = 26
 
 
-def load_font(weight, size):
-    candidates = [
-        "/usr/share/fonts/truetype/noto/NotoSans-%s.ttf" % weight,
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans-%s.ttf" % weight,
-    ]
-    for path in candidates:
-        if os.path.exists(path):
-            return ImageFont.truetype(path, size)
-    return ImageFont.load_default()
+def load(size, bold=False, serif=False):
+    name = "DejaVuSerif-Bold.ttf" if serif else (
+        "DejaVuSans-Bold.ttf" if bold else "DejaVuSans.ttf")
+    return ImageFont.truetype(os.path.join(FONT_DIR, name), size)
 
 
-TITLE_FONT = load_font("Bold", 58)
-SUB_FONT = load_font("Regular", 25)
-TIME_FONT = load_font("Bold", 15)
-TIME_TEXT_FONT = load_font("Regular", 16)
-KICK_FONT = load_font("Bold", 18)
-HEAD_FONT = load_font("Bold", 26)
-BODY_FONT = load_font("Regular", 19)
-LEAD_HEAD_FONT = load_font("Bold", 30)
-LEAD_BODY_FONT = load_font("Regular", 20)
-BRIEF_FONT = load_font("Regular", 17)
-BRIEF_KICK_FONT = load_font("Bold", 17)
-FOOT_FONT = load_font("Regular", 15)
-
-
-def wrap_lines(draw, text, font, max_width):
-    lines = []
-    current = ""
+def wrap(draw, text, font, width):
+    """Greedy word wrap; returns a list of lines that fit `width` pixels."""
+    lines, current = [], ""
     for word in text.split():
         trial = (current + " " + word).strip()
-        if draw.textlength(trial, font=font) <= max_width:
+        if draw.textlength(trial, font=font) <= width or not current:
             current = trial
         else:
             lines.append(current)
@@ -73,186 +52,196 @@ def wrap_lines(draw, text, font, max_width):
     return lines
 
 
-def draw_glyph(draw, kind, cx, cy, colour):
-    """Small geometric glyph per story, drawn with PIL primitives."""
-    if kind == "burst":  # Kyiv: explosion star
-        pts = []
-        for i in range(16):
-            r = 28 if i % 2 == 0 else 11
-            a = math.pi * i / 8 - math.pi / 2
-            pts.append((cx + r * math.cos(a), cy + r * math.sin(a)))
-        draw.polygon(pts, fill=colour)
-        draw.ellipse([cx - 6, cy - 6, cx + 6, cy + 6], fill=INK_CARD)
-    elif kind == "globe":  # Climate: globe with meridians
-        draw.ellipse([cx - 25, cy - 25, cx + 25, cy + 25], outline=colour, width=4)
-        draw.ellipse([cx - 11, cy - 25, cx + 11, cy + 25], outline=colour, width=3)
-        draw.line([cx - 25, cy, cx + 25, cy], fill=colour, width=3)
-    elif kind == "podium":  # NATO: speaker at a podium
-        draw.ellipse([cx, cy - 20, cx + 10, cy - 11], fill=colour)
-        draw.polygon([(cx - 8, cy - 9), (cx + 18, cy - 9), (cx + 14, cy + 5),
-                      (cx - 4, cy + 5)], fill=colour)
-        draw.polygon([(cx - 21, cy + 9), (cx + 31, cy + 9), (cx + 25, cy + 26),
-                      (cx - 15, cy + 26)], outline=colour, width=3)
-    elif kind == "train":  # Kim: armoured train
-        draw.rectangle([cx - 29, cy - 15, cx + 29, cy + 13], outline=colour, width=4)
-        draw.line([cx - 29, cy + 1, cx + 29, cy + 1], fill=colour, width=3)
-        for wx in (-17, 0, 17):
-            draw.ellipse([wx + cx - 6, cy + 15, wx + cx + 6, cy + 27], fill=colour)
-    elif kind == "columns":  # Israel: parliament building
-        draw.polygon([(cx - 27, cy - 19), (cx, cy - 30), (cx + 27, cy - 19)],
-                     fill=colour)
-        for dx in (-19, -7, 6, 18):
-            draw.rectangle([cx + dx - 3, cy - 13, cx + dx + 3, cy + 21],
-                           fill=colour)
-        draw.rectangle([cx - 27, cy + 21, cx + 27, cy + 27], fill=colour)
-    elif kind == "shield":  # Syria: shield outline
-        draw.polygon([(cx, cy - 27), (cx + 23, cy - 15), (cx + 23, cy + 6),
-                      (cx, cy + 27), (cx - 23, cy + 6), (cx - 23, cy - 15)],
-                     outline=colour, width=4)
-        draw.line([cx - 10, cy, cx - 2, cy + 8, cx + 12, cy - 8],
-                  fill=colour, width=4)
+def para(draw, xy, text, font, color, width, leading):
+    """Draw wrapped text; returns the y just below the last line."""
+    x, y = xy
+    for line in wrap(draw, text, font, width):
+        draw.text((x, y), line, font=font, fill=color)
+        y += leading
+    return y
 
 
-# (time label, timeline text)
+def burst(draw, cx, cy, r_out, r_in, spikes, fill):
+    """Starburst polygon centred on (cx, cy)."""
+    import math
+    pts = []
+    for i in range(spikes * 2):
+        r = r_out if i % 2 == 0 else r_in
+        a = math.pi * i / spikes - math.pi / 2
+        pts.append((cx + r * math.cos(a), cy + r * math.sin(a)))
+    draw.polygon(pts, fill=fill)
+
+
+def draw_pictogram(draw, kind, box):
+    """A small flat pictogram inside box=(x0, y0, x1, y1)."""
+    x0, y0, x1, y1 = box
+    cx, cy = (x0 + x1) // 2, (y0 + y1) // 2
+    if kind == "blast":
+        burst(draw, cx, cy, 30, 13, 9, (232, 126, 32))
+        burst(draw, cx, cy, 18, 8, 9, (245, 196, 66))
+        draw.rectangle([x0 + 6, y1 - 14, x1 - 6, y1 - 6], fill=INK)
+        draw.rectangle([x0 + 12, y1 - 24, x0 + 22, y1 - 14], fill=INK)
+        draw.rectangle([x1 - 22, y1 - 22, x1 - 12, y1 - 14], fill=INK)
+    elif kind == "thermo":
+        draw.rounded_rectangle([cx - 9, y0 + 4, cx + 9, y1 - 16],
+                               radius=9, outline=INK, width=3)
+        draw.ellipse([cx - 15, y1 - 26, cx + 15, y1 + 2],
+                     fill=RED, outline=INK, width=3)
+        draw.rectangle([cx - 4, y0 + 12, cx + 4, y1 - 16], fill=RED)
+        draw.line([cx + 14, y0 + 12, cx + 20, y0 + 12], fill=INK, width=2)
+        draw.line([cx + 14, y0 + 24, cx + 20, y0 + 24], fill=INK, width=2)
+    elif kind == "shield":
+        draw.polygon([(cx, y0 + 4), (x1 - 4, y0 + 12), (x1 - 4, cy + 8),
+                      (cx, y1 - 2), (x0 + 4, cy + 8), (x0 + 4, y0 + 12)],
+                     outline=BLUE, width=4)
+        burst(draw, cx, cy - 2, 12, 5, 5, GOLD)
+    elif kind == "flags":
+        draw.line([x0 + 10, y0 + 4, x0 + 10, y1 - 4], fill=INK, width=3)
+        draw.line([x1 - 10, y0 + 10, x1 - 10, y1 - 4], fill=INK, width=3)
+        draw.polygon([(x0 + 10, y0 + 4), (cx + 2, y0 + 4),
+                      (cx - 4, y0 + 18), (x0 + 10, y0 + 18)], fill=RED)
+        draw.polygon([(x1 - 10, y0 + 10), (cx - 2, y0 + 10),
+                      (cx + 4, y0 + 24), (x1 - 10, y0 + 24)], fill=BLUE)
+    elif kind == "rings":
+        draw.ellipse([x0 + 4, y0 + 10, cx + 10, y1 - 10],
+                     outline=TEAL, width=5)
+        draw.ellipse([cx - 10, y0 + 10, x1 - 4, y1 - 10],
+                     outline=RED, width=5)
+    elif kind == "crate":
+        draw.rectangle([x0 + 6, y0 + 12, x1 - 6, y1 - 6],
+                       outline=INK, width=3)
+        draw.line([x0 + 6, y0 + 12, x1 - 6, y1 - 6], fill=INK, width=2)
+        draw.line([x1 - 6, y0 + 12, x0 + 6, y1 - 6], fill=INK, width=2)
+        draw.rectangle([cx - 12, y0 + 2, cx + 12, y0 + 12],
+                       fill=GOLD, outline=INK, width=2)
+
+
 TIMELINE = [
-    ("01:59", "Houthi debris hits Riyadh tower, 4 hurt"),
-    ("MORNING", "Kim Keon Hee 5-year term made final"),
-    ("THURSDAY", "UAE quits Sudan peace group"),
-    ("20:14 UTC", "Europa Clipper flies past Earth"),
+    ("01:59", "RIYADH",
+     "Intercepted Houthi missile debris hits an office tower; 4 hurt."),
+    ("SEOUL", "TOP COURT",
+     "Top court makes Kim Keon Hee's five-year gifts term final."),
+    ("ABU DHABI", "SUDAN",
+     "The UAE quits the four-nation group trying to end Sudan's war."),
+    ("20:14 UTC", "SPACE",
+     "Europa Clipper swings past Earth, 3,200 km up, en route to Jupiter."),
 ]
 
-# (glyph, accent colour, kicker, headline, body)
-LEAD = ("burst", (231, 76, 60), "WAR  ·  UKRAINE",
-        "Strikes kill 24 across Ukraine",
-        "Russian strikes hit Kyiv and Kharkiv; the German embassy in Kyiv is damaged.")
-
-CARDS = [
-    ("globe", (26, 188, 156), "CLIMATE  ·  WORLD",
-     "November first month past 2°C",
-     "Copernicus: November averaged 2.05°C above pre-industrial levels."),
-    ("podium", (59, 130, 246), "DIPLOMACY  ·  BRUSSELS",
-     "Rubio warns of spillover",
-     "Allies split on shooting down Russian missiles; Rubio warns of spillover."),
-    ("train", (243, 156, 18), "ASIA  ·  CHINA",
-     "Kim ends first China state visit",
-     "Kim leaves Beijing after talks with Xi, tours Tianjin and heads home."),
-    ("columns", (155, 89, 182), "POLITICS  ·  ISRAEL",
-     "Eisenkot seals coalition pacts",
-     "Eisenkot signs deals with Bennett and allies, closing in on Netanyahu."),
+FEATURES = [
+    ("blast", RED, "KYIV UNDER FIRE",
+     "Russian drones and missiles kill at least 24 across Ukraine; the German embassy in Kyiv is damaged. 10 dead in Kyiv, 6 at a Kharkiv bus station."),
+    ("thermo", RED, "A 2\u00b0C NOVEMBER",
+     "November 2026 averages 2.05\u00b0C above pre-industrial \u2014 the first month ever past 2\u00b0C."),
+    ("shield", BLUE, "NATO WARNS OF SPILLOVER",
+     "At NATO talks in Brussels, US Secretary of State Rubio warns Russia's war could spread into NATO territory."),
+    ("flags", BLUE, "KIM LEAVES CHINA",
+     "Kim Jong Un ends his state visit to China and heads home after talks in Beijing."),
+    ("rings", TEAL, "EISENKOT'S PACTS",
+     "Gadi Eisenkot signs coalition pacts, redrawing Israel's opposition alliances."),
+    ("crate", GOLD, "SYRIA CLEARED FOR US AID",
+     "Trump clears Syria for US military aid, opening the door to Pentagon support for Damascus."),
 ]
 
-WIDE = ("shield", (230, 126, 34), "MIDDLE EAST  ·  SYRIA",
-        "Trump clears Syria for US military aid",
-        "Washington authorises military aid to Damascus, a step toward normalising ties.")
-
-# (kicker, one-line brief)
 BRIEFS = [
-    ("MAURITANIA", "100+ feared dead off Mauritania"),
-    ("MALAYSIA", "Ex-PM Muhyiddin acquitted of sedition"),
-    ("INDONESIA", "State firms to be cut from 1,000 to 70"),
-    ("NEPAL", "3,915 missing in Aug floods declared dead"),
-    ("GAZA", "Rain floods 20,000 tents in Gaza"),
-    ("TEXAS", "Fort Hood gunman's execution set for 5 Dec"),
-    ("UNITED STATES", "Epstein estate $35m deal approved"),
-    ("TECH", "Nvidia chief pressed on AI chips in China"),
+    ("MAURITANIA", "Migrant boat from Senegal runs aground off Mauritania; more than 100 feared dead."),
+    ("MALAYSIA", "Court clears ex-PM Muhyiddin Yassin of sedition after a royal pardon."),
+    ("INDONESIA", "At least 17 killed in unrest in Papua."),
+    ("NEPAL", "3,915 missing from August's glacier flood declared dead, including 623 foreigners."),
+    ("GAZA", "Storms flood 20,000 tents sheltering displaced families."),
+    ("FORT HOOD", "Appeals court clears the execution of Nidal Hasan, the 2009 shooter, for Saturday."),
+    ("EPSTEIN FILES", "Congress passes a bill forcing the Justice Dept. to release more Epstein files."),
+    ("NVIDIA", "CEO Jensen Huang faces Congress over AI chips reaching China."),
 ]
 
-canvas = Image.new("RGB", (W, H), INK_BG)
-pen = ImageDraw.Draw(canvas)
-margin = 36
+NOT_TODAY = ("Warren Buffett died 1 Dec \u00b7 Michael Caine died 1 Dec \u00b7 "
+             "Kim Jong Un reached Beijing 1 Dec \u00b7 LNG carrier hit near Hormuz 2 Dec")
 
-# Header: eyebrow, date, standfirst, rule.
-pen.text((36, 28), "THE WORLD IN ONE PICTURE", font=KICK_FONT, fill=INK_GOLD)
-pen.text((36, 52), "3 December 2026", font=TITLE_FONT, fill=INK_TEXT)
-pen.text((36, 122), "Thursday  ·  Eighteen stories that defined the day",
-         font=SUB_FONT, fill=INK_DIM)
-pen.line([36, 162, W - 36, 162], fill=INK_EDGE, width=2)
 
-# Timeline strip: four timed items, y 174..236.
-tl_w = (W - 2 * margin - 3 * 12) // 4
-for i, (when, text) in enumerate(TIMELINE):
-    tx = margin + i * (tl_w + 12)
-    if i:
-        pen.line([tx - 6, 178, tx - 6, 232], fill=INK_EDGE, width=1)
-    pen.text((tx, 174), when, font=TIME_FONT, fill=INK_GOLD)
-    line_y = 196
-    for line in wrap_lines(pen, text, TIME_TEXT_FONT, tl_w)[:2]:
-        pen.text((tx, line_y), line, font=TIME_TEXT_FONT, fill=INK_BODY)
-        line_y += 20
+def render():
+    img = Image.new("RGB", (W, H), PAPER)
+    d = ImageDraw.Draw(img)
+    d.rectangle([12, 12, W - 13, H - 13], outline=INK, width=3)
+    d.rectangle([18, 18, W - 19, H - 19], outline=FAINT, width=1)
 
-# Lead card: full width, y 246..352.
-glyph, accent, kicker, headline, body = LEAD
-x, y, card_w, card_h = margin, 246, W - 2 * margin, 106
-pen.rounded_rectangle([x, y, x + card_w, y + card_h], radius=18,
-                      fill=INK_CARD, outline=INK_EDGE, width=2)
-pen.line([x + 18, y + 16, x + 18, y + card_h - 16], fill=accent, width=5)
-draw_glyph(pen, glyph, x + 62, y + 52, accent)
-text_x = x + 110
-pen.text((text_x, y + 12), kicker, font=KICK_FONT, fill=accent)
-pen.text((text_x, y + 36), headline, font=LEAD_HEAD_FONT, fill=INK_TEXT)
-for line in wrap_lines(pen, body, LEAD_BODY_FONT, card_w - 130)[:1]:
-    pen.text((text_x, y + 74), line, font=LEAD_BODY_FONT, fill=INK_BODY)
+    # ---- Masthead ----
+    kick = load(14, bold=True)
+    d.text((W // 2, 34), "T H E   W O R L D   I N   O N E   D A Y",
+           font=kick, fill=RED, anchor="ma")
+    title = load(46, serif=True)
+    d.text((W // 2, 56), "Thursday, 3 December 2026",
+           font=title, fill=INK, anchor="ma")
+    sub = load(16)
+    d.text((W // 2, 112),
+           "Eighteen stories, verified \u2014 from Riyadh at 01:59 to a spacecraft's swing past Earth at 20:14 UTC",
+           font=sub, fill=GREY, anchor="ma")
+    d.line([MARGIN, 138, W - MARGIN, 138], fill=INK, width=2)
+    d.line([MARGIN, 142, W - MARGIN, 142], fill=INK, width=1)
 
-# Grid: 2 cols x 2 rows of cards, top 364, card 176 high, gap 12.
-top, gap = 364, 12
-card_w = (W - 2 * margin - gap) // 2
-card_h = 176
-for pos, (glyph, accent, kicker, headline, body) in enumerate(CARDS):
-    col, row = pos % 2, pos // 2
-    x = margin + col * (card_w + gap)
-    y = top + row * (card_h + gap)
-    pen.rounded_rectangle([x, y, x + card_w, y + card_h], radius=18,
-                          fill=INK_CARD, outline=INK_EDGE, width=2)
-    pen.line([x + 18, y + 16, x + 18, y + card_h - 16], fill=accent, width=5)
-    draw_glyph(pen, glyph, x + 60, y + 48, accent)
-    text_x = x + 100
-    pen.text((text_x, y + 14), kicker, font=KICK_FONT, fill=accent)
-    line_y = y + 40
-    for line in wrap_lines(pen, headline, HEAD_FONT, card_w - 118)[:2]:
-        pen.text((text_x, line_y), line, font=HEAD_FONT, fill=INK_TEXT)
-        line_y += 31
-    line_y = y + 106
-    for line in wrap_lines(pen, body, BODY_FONT, card_w - 118)[:2]:
-        pen.text((text_x, line_y), line, font=BODY_FONT, fill=INK_BODY)
-        line_y += 23
+    # ---- Timeline strip: the day in four moments ----
+    label = load(14, bold=True)
+    d.text((MARGIN, 154), "THE DAY IN FOUR MOMENTS", font=label, fill=RED)
+    cell_w, gap = 236, 12
+    y0, y1 = 172, 268
+    time_f, tag_f, body_f = load(17, bold=True), load(12, bold=True), load(12)
+    for i, (when, tag, text) in enumerate(TIMELINE):
+        x0 = MARGIN + i * (cell_w + gap)
+        d.rectangle([x0, y0, x0 + cell_w, y1], fill=CARD, outline=INK, width=1)
+        d.rectangle([x0, y0, x0 + cell_w, y0 + 5], fill=RED)
+        d.text((x0 + 10, y0 + 12), when, font=time_f, fill=RED)
+        d.text((x0 + 10, y0 + 34), tag, font=tag_f, fill=BLUE)
+        para(d, (x0 + 10, y0 + 52), text, body_f, INK, cell_w - 20, 15)
 
-# Wide card: Syria, y 740..830.
-glyph, accent, kicker, headline, body = WIDE
-x, y, card_w, card_h = margin, 740, W - 2 * margin, 90
-pen.rounded_rectangle([x, y, x + card_w, y + card_h], radius=18,
-                      fill=INK_CARD, outline=INK_EDGE, width=2)
-pen.line([x + 18, y + 14, x + 18, y + card_h - 14], fill=accent, width=5)
-draw_glyph(pen, glyph, x + 60, y + 44, accent)
-text_x = x + 108
-pen.text((text_x, y + 10), kicker, font=KICK_FONT, fill=accent)
-pen.text((text_x, y + 34), headline, font=HEAD_FONT, fill=INK_TEXT)
-for line in wrap_lines(pen, body, BODY_FONT, card_w - 126)[:1]:
-    pen.text((text_x, y + 64), line, font=BODY_FONT, fill=INK_BODY)
+    # ---- Six feature cards ----
+    d.text((MARGIN, 280), "THE BIG STORIES", font=label, fill=RED)
+    card_w, card_h, cg = 314, 150, 12
+    head_f, cardbody_f = load(16, bold=True), load(13)
+    cy0 = 300
+    for idx, (icon, accent, head, body) in enumerate(FEATURES):
+        row, col = divmod(idx, 3)
+        x0 = MARGIN + col * (card_w + cg)
+        y0 = cy0 + row * (card_h + cg)
+        d.rectangle([x0, y0, x0 + card_w, y0 + card_h],
+                    fill=CARD, outline=INK, width=1)
+        d.rectangle([x0, y0, x0 + card_w, y0 + 6], fill=accent)
+        draw_pictogram(d, icon, (x0 + 8, y0 + 14, x0 + 72, y0 + 78))
+        hx = x0 + 80
+        hy = para(d, (hx, y0 + 14), head, head_f, INK, card_w - 90, 19)
+        para(d, (x0 + 10, y0 + 80), body, cardbody_f, INK, card_w - 20, 15)
 
-# Briefs strip: label + 8 one-liners in 2 cols x 4 rows, y 844..940.
-pen.text((36, 844), "ALSO ON 3 DECEMBER", font=KICK_FONT, fill=INK_GOLD)
-brief_w = (W - 2 * margin - gap) // 2
-for pos, (kick, brief) in enumerate(BRIEFS):
-    col, row = pos % 2, pos // 2
-    bx = margin + col * (brief_w + gap)
-    by = 868 + row * 19
-    label = kick + " — "
-    while (pen.textlength(label + brief, font=BRIEF_FONT) > brief_w
-           and len(brief) > 4):
-        brief = brief[:-4].rstrip() + "…"
-    pen.text((bx, by), label, font=BRIEF_KICK_FONT, fill=INK_DIM)
-    lw = pen.textlength(label, font=BRIEF_KICK_FONT)
-    pen.text((bx + lw, by), brief, font=BRIEF_FONT, fill=INK_BODY)
+    # ---- Eight briefs, two columns ----
+    by = cy0 + 2 * card_h + cg + 12
+    d.text((MARGIN, by), "IN BRIEF \u2014 EIGHT MORE FROM 3 DECEMBER",
+           font=label, fill=RED)
+    brief_y = by + 26
+    col_w = (W - 2 * MARGIN - 20) // 2
+    lead_f, brief_f = load(14, bold=True), load(13)
+    for idx, (lead, text) in enumerate(BRIEFS):
+        col, row = divmod(idx, 4)
+        x0 = MARGIN + col * (col_w + 20)
+        y0 = brief_y + row * 60
+        d.text((x0, y0), "\u2022  " + lead, font=lead_f, fill=INK)
+        para(d, (x0 + 16, y0 + 20), text, brief_f, INK, col_w - 16, 15)
+        if row < 3:
+            d.line([x0, y0 + 54, x0 + col_w, y0 + 54], fill=FAINT, width=1)
 
-# Footer: rule + sources line + not-3-December line.
-pen.line([36, 950, W - 36, 950], fill=INK_EDGE, width=2)
-pen.text((36, 960),
-         "Sources: Reuters  ·  AP  ·  AFP  ·  Copernicus  ·  KCNA  ·  NASA  —  verified 3 Dec 2026",
-         font=FOOT_FONT, fill=INK_DIM)
-pen.text((36, 980),
-         "NOT 3 DECEMBER: Buffett and Michael Caine died 1 Dec  ·  Kim reached Beijing 1 Dec  ·  Hormuz LNG carrier hit 2 Dec",
-         font=FOOT_FONT, fill=INK_RED)
+    # ---- Footer: what is NOT 3 December ----
+    fy = brief_y + 4 * 60 + 8
+    d.line([MARGIN, fy, W - MARGIN, fy], fill=INK, width=2)
+    d.text((MARGIN, fy + 10), "NOT 3 DECEMBER \u2014 do not mistake these for today's news:",
+           font=load(13, bold=True), fill=RED)
+    para(d, (MARGIN, fy + 32), NOT_TODAY, load(13), INK, W - 2 * MARGIN, 16)
+    d.text((W // 2, H - 42),
+           "All 18 stories first reported 3 Dec 2026  \u00b7  Drawn by code \u2014 no photographs  \u00b7  make.fun news-image-20261203",
+           font=load(12), fill=GREY, anchor="ma")
+    return img
 
-target = os.path.join(os.path.dirname(os.path.abspath(__file__)), "entry.png")
-canvas.save(target, format="PNG", optimize=True)
-print("wrote", target, os.path.getsize(target), "bytes,", canvas.size)
+
+def main():
+    out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "entry.png")
+    img = render()
+    img.save(out, format="PNG")
+    print("wrote", out, img.size, os.path.getsize(out), "bytes")
+
+
+if __name__ == "__main__":
+    main()

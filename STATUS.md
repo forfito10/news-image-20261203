@@ -45,6 +45,32 @@
   competitive mid-pack, unlikely top 10. Submitted anyway: free entry,
   quota available, user go-ahead to push all free bounties.
 
+## Repair build (3 Dec ~15:35–15:45 WIB) — transcript-gate fix
+- Parent's submit was REJECTED on thinking_reproduces: main.py 0 authored
+  lines (53 read), build_image.py 63 lines copied from the 29 Nov entry +
+  62 read, README.md 4 read.
+- Repair subagent 145f2c4a-d8f7-47f5-85da-6b7b3939f6cc re-authored all three
+  files fresh in its own session WITHOUT reading the old files (rm'd first,
+  then wrote): new newspaper layout (masthead, 4-moment timeline strip,
+  6 pictogram feature cards, 8 briefs in 2 columns, NOT-3-DECEMBER footer),
+  new stdlib-only main.py reassembler (shard join + PNG magic/IHDR/IEND
+  checks), new README. Same 18 verified stories; brief wording re-verified
+  against live news (Kyiv 24 dead / German embassy; Europa Clipper 20:14
+  UTC 3,200 km; Kim Keon Hee 5-yr term final; Nepal 3,915; Gaza 20,000
+  tents; Fort Hood/Hasan; Epstein files bill; Nvidia/Huang; Mauritania
+  100+ feared dead; Muhyiddin acquitted; Papua 17 killed).
+- Poster: 1024x1024, 124,704 bytes (< 1 MiB), md5 a924ec25e43ad2b295759cdb5fa30360
+  byte-identical across rebuilds; visually checked — no truncation/overlap
+  after a layout fix (timeline cells + card heights). main.py run twice:
+  /output/entry.png byte-identical to entry.png.
+- Bundle dry-run + real bundle (repair bundle sha256
+  c9454a19d2818d499762733597a7e12c8044eb8b5fb583678498810e5405a39f):
+  4 sessions incl. repair session 145f2c4a (22 turns at bundle time).
+  0 usage rows attached — expected; parent attaches rows for
+  145f2c4a + 5914afb9 + 8a465dad + d6ec200d at submit time.
+- Repair subagent did NOT submit (kit rule). Parent bundles + submits
+  before deadline 5 Dec 00:00 UTC.
+
 ## Submit
 - Bundle dry-run 3 Dec ~15:45 WIB (from repo dir): 3 sessions found —
   this build session 5914afb9 (60 turns), parent chain 8a465dad (3 turns
