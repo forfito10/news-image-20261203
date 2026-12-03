@@ -52,4 +52,5 @@
   parent attaches --muse-usage, bundles and submits. Repo + commit ready
   below; bundle --dry-run result recorded at submit time by parent.
 - Repo: https://github.com/forfito10/news-image-20261203
-- Commit: (filled at commit time)
+- Commit: efb85207435b70a2bc14888ecd3fc931e1218edd (STATUS.md commit SHA
+  updated in the follow-up commit; submit the latest commit on main)
