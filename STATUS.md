@@ -46,11 +46,23 @@
   quota available, user go-ahead to push all free bounties.
 
 ## Submit
-- Bundle/submit: this session is a Muse subagent (agent_id
-  5914afb9-031c-450e-8f06-9519e5a45ddd); per kit RULES a subagent cannot
-  attach its own usage rows (written only once its run completes), so the
-  parent attaches --muse-usage, bundles and submits. Repo + commit ready
-  below; bundle --dry-run result recorded at submit time by parent.
+- Bundle dry-run 3 Dec ~15:45 WIB (from repo dir): 3 sessions found —
+  this build session 5914afb9 (60 turns), parent chain 8a465dad (3 turns
+  kept) and d6ec200d (8 turns kept). Prompt correctly read as typed:
+  "Ya, lanjut run/build/submit make.fun walau ada warning itu".
+  Instruction files collected (AGENTS.md + system_prompt.md).
+- Bundle needs from parent at submit time: --mcp none (no MCP servers
+  used in this run), --provider meta --effort default (model
+  muse-spark-1.3 and harness muse-app are recorded by the sessions),
+  and --muse-usage <file> with usage rows for agent_ids
+  5914afb9-031c-450e-8f06-9519e5a45ddd (this subagent),
+  8a465dad-bbaa-4de4-b5e5-0b3adaea1be6 and
+  d6ec200d-44e8-4a22-99c3-4a32e9197b07 (parent chain) — SELECT from
+  muse.db as bundle --help shows. 0 usage rows attached in dry-run:
+  expected, rows are written only once this run completes.
+- Per kit RULES a Muse subagent does not bundle or submit: it ends its
+  reply with its agent_id and that the rows still need attaching; the
+  top-level agent bundles (taking these sessions) and submits.
 - Repo: https://github.com/forfito10/news-image-20261203
 - Commit: efb85207435b70a2bc14888ecd3fc931e1218edd (STATUS.md commit SHA
   updated in the follow-up commit; submit the latest commit on main)
